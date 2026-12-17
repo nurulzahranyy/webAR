@@ -37,10 +37,10 @@ window.AR_CONFIG = {
 
       model: {
         src: "assets/models/mdl_002_uhplc.glb",
-        // Lebar postcard = 1 unit. Model asli kira-kira 1 m lebar; skala 0,42 = pas menutupi
-        // gambar alat di sisi kiri postcard (x = -0,17). Sesuaikan kalau desain postcard berubah.
-        scale: 0.42,
-        position: "-0.17 -0.27 0.05",
+        // Lebar postcard = 1 unit. Model asli kira-kira 1 m lebar; skala 0,9 = hampir selebar postcard.
+        // Pengguna juga bisa cubit 2 jari (pinch) untuk perbesar/perkecil.
+        scale: 0.9,
+        position: "0 -0.3 0.08",
         rotation: "0 0 0",
         // Klip animasi dari Blender (mdl_002_uhplc.py). Diputar otomatis saat postcard terdeteksi.
         animasi: { klip: "LC_Animasi", autoplay: true, kecepatan: 1 },

@@ -200,3 +200,6 @@ button { font-family: inherit; cursor: pointer; }
 .timeline ol li { margin-bottom: 8px; }
 .timeline ol b { color: var(--ink); font-weight: 500; }
 .cek { color: var(--orange); font-size: 12px; font-weight: 700; }
+
+/* sembunyikan tombol VR/AR bawaan A-Frame (cadangan selain vr-mode-ui="enabled: false") */
+.a-enter-vr, .a-enter-ar, .a-enter-vr-button, .a-enter-ar-button, .a-orientation-modal { display: none !important; }

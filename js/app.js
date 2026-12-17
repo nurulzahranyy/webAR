@@ -514,11 +514,24 @@
   const canvasEl = () => scene.canvas;
   window.addEventListener("pointerdown", (e) => { if (e.target === canvasEl()) drag = e.clientX; });
   window.addEventListener("pointermove", (e) => {
-    if (drag === null) return;
+    if (drag === null || pinch) return;
     putarSemua((e.clientX - drag) * 0.01);
     drag = e.clientX;
   });
   window.addEventListener("pointerup", () => (drag = null));
+
+  // Cubit 2 jari (pinch) untuk perbesar / perkecil model (0,5x sampai 3x)
+  let pinch = null, zoom = 1;
+  const jarak = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  window.addEventListener("touchstart", (e) => {
+    if (e.touches.length === 2) { pinch = { d: jarak(e.touches), z: zoom }; drag = null; }
+  }, { passive: true });
+  window.addEventListener("touchmove", (e) => {
+    if (!pinch || e.touches.length !== 2) return;
+    zoom = Math.max(0.5, Math.min(3, pinch.z * jarak(e.touches) / pinch.d));
+    document.querySelectorAll(".spin").forEach((s) => s.object3D.scale.setScalar(zoom));
+  }, { passive: true });
+  window.addEventListener("touchend", (e) => { if (e.touches.length < 2) pinch = null; });
 
   function putarSemua(rad) {
     document.querySelectorAll(".spin").forEach((s) => (s.object3D.rotation.y += rad));
