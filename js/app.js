@@ -26,6 +26,11 @@
     anim: true,         // animasi glTF diputar?
     tipsTimer: null,
     started: false,
+    ikut: {},           // id -> { el, target, sudahAda, hilangSejak }  (model yang mengikuti postcard dengan halus)
+    kunci: false,       // kunci posisi model di layar
+    fokus: null,        // { md, mod, cfg } modul yang sedang difokuskan
+    fokusT: 0,          // 0 = normal, 1 = fokus penuh (dianimasikan)
+    hintKetuk: false,
   };
 
   /* ------------------------------------------------------------------ */
@@ -163,8 +168,15 @@
 
     spin.appendChild(model);
     pose.appendChild(spin);
-    target.appendChild(pose);
+    // Model TIDAK ditaruh langsung di dalam target MindAR. Ia ditaruh di entitas "ikut"
+    // yang mengejar posisi postcard dengan halus (lerp + zona diam), supaya tidak tremor.
+    const ikut = document.createElement("a-entity");
+    ikut.classList.add("ikut");
+    ikut.setAttribute("visible", "false");
+    ikut.appendChild(pose);
     scene.appendChild(target);
+    scene.appendChild(ikut);
+    state.ikut[m.id] = { el: ikut, target, pose, sudahAda: false, hilangSejak: 0 };
 
     target.addEventListener("targetFound", () => onFound(m));
     target.addEventListener("targetLost", () => onLost(m));
@@ -213,8 +225,151 @@
       mixer.clipAction(klip).play();
       mixer.timeScale = anim.kecepatan || 1;
     }
-    state.models[id] = { root, materials, parts, mixer };
+    const md = { root, materials, parts, mixer };
+    if (m) siapkanModul(md, m);
+    if (m) buatAlur(md, m);
+    state.models[id] = md;
     if (state.aktif && state.aktif.id === id) aturTombolAnim();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 4b. Analisis model: kotak tiap modul + jalur alur proses            */
+  /* ------------------------------------------------------------------ */
+  const BUKAN_MODUL = /^LC_(Flow|Tube)/i;
+  const _m4 = new THREE.Matrix4();
+  const _b3 = new THREE.Box3();
+
+  // Kotak (bounding box) semua mesh yang lolos `saring`, dalam koordinat lokal `wadah`
+  function boxLokal(wadah, saring) {
+    wadah.updateMatrixWorld(true);
+    const inv = wadah.matrixWorld.clone().invert();
+    const box = new THREE.Box3();
+    wadah.traverse((o) => {
+      if (!o.isMesh || !o.geometry || !saring(o)) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      _b3.copy(o.geometry.boundingBox).applyMatrix4(_m4.multiplyMatrices(inv, o.matrixWorld));
+      box.union(_b3);
+    });
+    return box;
+  }
+  const bukanAliran = (o) => {
+    for (let p = o; p; p = p.parent) if (BUKAN_MODUL.test(p.name || "")) return false;
+    return true;
+  };
+
+  function siapkanModul(md, m) {
+    // Wadah = objek induk yang anak-anaknya adalah modul (di model UHPLC: "LC_UHPLC")
+    let wadah = null;
+    md.root.traverse((o) => { if (!wadah && o.children.filter((c) => /^LC_/.test(c.name)).length > 2) wadah = o; });
+    md.wadah = wadah || md.root;
+    md.modul = [];
+    md.kotakSemua = boxLokal(md.wadah, bukanAliran);
+    md.wadah.children.forEach((obj) => {
+      if (!obj.name || BUKAN_MODUL.test(obj.name)) return;
+      const box = boxLokal(md.wadah, (o) => bukanAliran(o) && cocokBagian(o, md.root, obj.name));
+      if (box.isEmpty()) return;
+      const cfg = (m.modul || []).find((x) => obj.name.toLowerCase().startsWith(x.part.toLowerCase()));
+      md.modul.push({ obj, box, cfg, asalPos: obj.position.clone(), asalScale: obj.scale.clone() });
+    });
+  }
+
+  // Gambar teks ke kanvas -> tekstur sprite (label 3D)
+  function kanvasLabel(teksLabel, aktif) {
+    const c = document.createElement("canvas");
+    c.width = 512; c.height = 128;
+    const g = c.getContext("2d");
+    g.font = "700 46px Ubuntu, system-ui, sans-serif";
+    const w = Math.min(500, g.measureText(teksLabel).width + 60);
+    const x = (512 - w) / 2;
+    g.fillStyle = aktif ? "#ff8a1f" : "#1f4a57";
+    g.beginPath(); g.roundRect ? g.roundRect(x, 20, w, 88, 44) : g.rect(x, 20, w, 88); g.fill();
+    g.strokeStyle = "#ffffff"; g.lineWidth = 5; g.stroke();
+    g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(teksLabel, 256, 66);
+    return c;
+  }
+  function kanvasNomor(n) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d");
+    g.fillStyle = "#14c2b8"; g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "#fff"; g.lineWidth = 8; g.stroke();
+    g.fillStyle = "#fff"; g.font = "700 64px Ubuntu, system-ui, sans-serif";
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(n), 64, 70);
+    return c;
+  }
+  const matAtas = (opt) => Object.assign(new THREE.MeshBasicMaterial(opt), { depthTest: false, depthWrite: false, transparent: true });
+
+  // Jalur alur proses: garis menyala yang melewati tiap modul berurutan + nomor + label
+  function buatAlur(md, m) {
+    const langkah = (m.diagram && m.diagram.langkah) || [];
+    const titik = [];
+    langkah.forEach((l, i) => {
+      const b = boxLokal(md.wadah, (o) => bukanAliran(o) && cocokBagian(o, md.root, l.part));
+      if (b.isEmpty()) return;
+      const c = b.getCenter(new THREE.Vector3());
+      c.z = b.max.z + 0.03; // sedikit di depan modul
+      titik.push({ i, pos: c });
+    });
+    if (titik.length < 2) return;
+    const grup = new THREE.Group();
+    grup.name = "ALUR";
+    grup.visible = false;
+    const kurva = new THREE.CatmullRomCurve3(titik.map((t) => t.pos), false, "centripetal");
+    const seg = (titik.length - 1) * 24, rad = 8;
+    const dasar = new THREE.Mesh(new THREE.TubeGeometry(kurva, seg, 0.006, rad), matAtas({ color: "#14c2b8", opacity: 0.45 }));
+    const nyala = new THREE.Mesh(new THREE.TubeGeometry(kurva, seg, 0.011, rad), matAtas({ color: "#ff8a1f", opacity: 0.95 }));
+    nyala.geometry.setDrawRange(0, 0);
+    const bola = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 12), matAtas({ color: "#fff3e0" }));
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.04, 16, 12), matAtas({ color: "#ff8a1f", opacity: 0.35 }));
+    bola.add(halo);
+    [dasar, nyala, bola, halo].forEach((o, k) => (o.renderOrder = 990 + k));
+    grup.add(dasar, nyala, bola);
+    const nomor = titik.map((t) => {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(kanvasNomor(t.i + 1)), depthTest: false, depthWrite: false }));
+      sp.position.copy(t.pos); sp.scale.setScalar(0.05); sp.renderOrder = 995;
+      grup.add(sp);
+      return sp;
+    });
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, depthWrite: false }));
+    label.scale.set(0.34, 0.085, 1); label.renderOrder = 996; label.visible = false;
+    grup.add(label);
+    md.wadah.add(grup);
+    md.alur = { grup, kurva, titik, nyala, bola, nomor, label, seg, rad, pos: 0, tujuan: 0, labelUntuk: -1 };
+  }
+
+  // Posisi alur (indeks titik, boleh pecahan) -> gambar garis & bola
+  function gambarAlur(a, now) {
+    const n = a.titik.length;
+    const t = Math.max(0, Math.min(1, a.pos / (n - 1)));
+    a.nyala.geometry.setDrawRange(0, Math.floor(t * a.seg) * a.rad * 6);
+    a.kurva.getPoint(t, a.bola.position);
+    a.bola.scale.setScalar(1 + 0.25 * Math.sin(now / 160));
+    a.nomor.forEach((sp, k) => sp.scale.setScalar(k <= a.pos + 0.01 ? 0.065 : 0.045));
+  }
+
+  function tampilAlur(on) {
+    Object.values(state.models).forEach((md) => md.alur && (md.alur.grup.visible = !!on));
+  }
+
+  // Langkah diagram ke-i dipilih -> bola bergerak ke modul itu + label muncul
+  function alurKe(i) {
+    const md = state.aktif && state.models[state.aktif.id];
+    const a = md && md.alur;
+    if (!a) return;
+    const k = a.titik.findIndex((t) => t.i === i);
+    if (k < 0) return;
+    if (k < a.pos - 0.01) a.pos = k; // mundur (atau mulai ulang dari 1) = lompat langsung
+    a.tujuan = k;
+    if (a.labelUntuk !== i) {
+      const l = state.aktif.diagram.langkah[i];
+      if (a.label.material.map) a.label.material.map.dispose();
+      a.label.material.map = new THREE.CanvasTexture(kanvasLabel(`${i + 1}. ${l.label}`, true));
+      a.label.material.needsUpdate = true;
+      a.label.position.copy(a.titik[k].pos).add(new THREE.Vector3(0, 0.075, 0.02));
+      a.label.visible = true;
+      a.labelUntuk = i;
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -228,18 +383,22 @@
     return false;
   }
 
-  function sorot(awalan) {
+  // awalan = bagian yang disorot. opsi.nyala (oranye menyala, default true), opsi.redup (opacity bagian lain)
+  function sorot(awalan, opsi = {}) {
     const md = state.aktif && state.models[state.aktif.id];
     if (!md) return;
+    const nyala = opsi.nyala !== false, redup = opsi.redup ?? 0.25;
     let ketemu = 0;
     md.materials.forEach((x) => {
       const mat = x.mesh.material;
       const kena = awalan && cocokBagian(x.mesh, md.root, awalan);
       if (kena) ketemu++;
-      if (mat.emissive) mat.emissive.copy(kena ? new THREE.Color("#ff7a1a") : x.emissive);
-      if (mat.emissive) mat.emissiveIntensity = kena ? 0.55 : x.emissiveIntensity;
+      const glow = kena && nyala;
+      if (mat.emissive) mat.emissive.copy(glow ? new THREE.Color("#ff7a1a") : x.emissive);
+      if (mat.emissive) mat.emissiveIntensity = glow ? 0.55 : x.emissiveIntensity;
       mat.transparent = awalan && !kena ? true : x.transparent;
-      mat.opacity = awalan && !kena ? 0.25 : x.opacity;
+      mat.opacity = awalan && !kena ? redup : x.opacity;
+      mat.depthWrite = !(awalan && !kena);
       mat.needsUpdate = true;
     });
     if (awalan && !ketemu) toast("Bagian ini belum ditandai di model 3D");
@@ -254,9 +413,13 @@
 
   async function init() {
     await sceneSiap();
+    const st = CFG.app.stabil || {};
+    const opsiFilter = ["filterMinCF", "filterBeta", "warmupTolerance", "missTolerance"]
+      .filter((k) => st[k] != null).map((k) => `${k}: ${st[k]}`).join("; ");
     scene.setAttribute(
       "mindar-image",
-      `imageTargetSrc: ${CFG.app.targetSrc}; maxTrack: ${CFG.app.maxTrack || 1}; autoStart: false; uiLoading: no; uiScanning: no; uiError: no`
+      `imageTargetSrc: ${CFG.app.targetSrc}; maxTrack: ${CFG.app.maxTrack || 1}; autoStart: false; uiLoading: no; uiScanning: no; uiError: no` +
+        (opsiFilter ? "; " + opsiFilter : "")
     );
     await Promise.all(CFG.markers.map(bangunTarget));
     updatePreload();
@@ -299,8 +462,10 @@
     state.started = false;
     state.aktif = null;
     clearTimeout(state.tipsTimer);
-    stopPlay(); sorot(null);
-    ["#topbar", "#scan-guide", "#actions", "#sheet-diagram", "#detail", "#scan-tips"].forEach((s) => ($(s).hidden = true));
+    stopPlay(); tutupFokus(true); sorot(null); tampilAlur(false);
+    state.kunci = false; aturTombolKunci();
+    Object.values(state.ikut).forEach((k) => { k.sudahAda = false; k.el.object3D.visible = false; });
+    ["#topbar", "#scan-guide", "#actions", "#sheet-diagram", "#sheet-modul", "#detail", "#scan-tips"].forEach((s) => ($(s).hidden = true));
     tampil("#petunjuk");
   }
 
@@ -349,10 +514,16 @@
     $("#chip-nama").textContent = m.nama;
     $("#actions").hidden = false;
     aturTombolAnim();
-    if (state.langkah >= 0) pilihLangkah(state.langkah);
+    if (state.fokus) terapkanSorotFokus();
+    else if (state.langkah >= 0 && !$("#sheet-diagram").hidden) pilihLangkah(state.langkah);
+    if (!state.hintKetuk) {
+      state.hintKetuk = true;
+      setTimeout(() => toast("Ketuk bagian alat untuk melihat lebih dekat"), 900);
+    }
   }
 
   function onLost() {
+    if (state.kunci) return; // posisi dikunci: model tetap tampil
     $("#scan-guide").hidden = false;
     toast("Postcard tidak terlihat, arahkan kamera lagi");
   }
@@ -422,8 +593,9 @@
       li.appendChild(b);
       flow.appendChild(li);
     });
-    $("#diag-detail").textContent = "Ketuk salah satu langkah untuk melihat bagiannya di model 3D.";
+    $("#diag-detail").textContent = "Ketuk salah satu langkah, atau tekan Putar alur untuk melihat aliran cairan di model 3D.";
     state.langkah = -1;
+    tutupFokus(true);
 
     document.querySelector('[data-act="bongkar"]').hidden = !(m.fitur && m.fitur.bongkar);
   }
@@ -432,8 +604,12 @@
   /* 8. Panel & tombol                                                   */
   /* ------------------------------------------------------------------ */
   function bukaSheet(id) {
+    if (id && state.fokus) tutupFokus();
     ["#sheet-diagram"].forEach((s) => ($(s).hidden = s !== id || !$(s).hidden));
-    if ($("#sheet-diagram").hidden) { stopPlay(); sorot(null); }
+    const diagBuka = !$("#sheet-diagram").hidden;
+    tampilAlur(diagBuka);
+    if (!diagBuka) { stopPlay(); if (!state.fokus) sorot(null); }
+    else if (state.langkah < 0) pilihLangkah(0);
   }
   document.querySelectorAll("[data-close]").forEach((b) =>
     b.addEventListener("click", () => bukaSheet(null))
@@ -450,6 +626,13 @@
       state.putar = !state.putar;
       b.setAttribute("aria-pressed", state.putar);
     }
+    if (act === "kunci") {
+      state.kunci = !state.kunci;
+      aturTombolKunci();
+      toast(state.kunci ? "Posisi dikunci. HP boleh digeser, model tetap diam" : "Kunci dilepas, model ikut postcard lagi");
+      const k = state.aktif && state.ikut[state.aktif.id];
+      if (!state.kunci && k && !k.target.object3D.visible) onLost();
+    }
     if (act === "bongkar") {
       state.bongkar = !state.bongkar;
       b.setAttribute("aria-pressed", state.bongkar);
@@ -459,6 +642,12 @@
   document.querySelectorAll("[data-tutup-detail]").forEach((b) =>
     b.addEventListener("click", () => ($("#detail").hidden = true))
   );
+
+  function aturTombolKunci() {
+    const b = document.querySelector('[data-act="kunci"]');
+    b.setAttribute("aria-pressed", state.kunci);
+    b.textContent = state.kunci ? "Lepas kunci" : "Kunci posisi";
+  }
 
   function aturTombolAnim() {
     const b = document.querySelector('[data-act="anim"]');
@@ -480,6 +669,7 @@
     const aktifBtn = document.querySelector(`#diag-flow button[data-i="${i}"]`);
     if (aktifBtn) aktifBtn.scrollIntoView({ block: "nearest", behavior: "smooth" });
     sorot(l.part);
+    alurKe(i);
   }
   $("#diag-prev").addEventListener("click", () => { stopPlay(); pilihLangkah(state.langkah - 1); });
   $("#diag-next").addEventListener("click", () => { stopPlay(); pilihLangkah(state.langkah + 1); });
@@ -489,7 +679,7 @@
     $("#diag-play").setAttribute("aria-pressed", "true");
     $("#diag-play").textContent = "Jeda";
     pilihLangkah(state.langkah + 1);
-    state.playTimer = setInterval(() => pilihLangkah(state.langkah + 1), 3500);
+    state.playTimer = setInterval(() => pilihLangkah(state.langkah + 1), CFG.app.detikPerLangkah ? CFG.app.detikPerLangkah * 1000 : 3500);
   }
   function stopPlay() {
     clearInterval(state.playTimer);
@@ -510,9 +700,20 @@
   /* ------------------------------------------------------------------ */
   /* 9. Putar (otomatis & geser jari) + Bongkar (fase lanjut, eksperimen) */
   /* ------------------------------------------------------------------ */
-  let drag = null;
+  let drag = null, tekan = null;
   const canvasEl = () => scene.canvas;
-  window.addEventListener("pointerdown", (e) => { if (e.target === canvasEl()) drag = e.clientX; });
+  window.addEventListener("pointerdown", (e) => {
+    if (e.target !== canvasEl()) return;
+    drag = e.clientX;
+    tekan = { x: e.clientX, y: e.clientY, t: performance.now() };
+  });
+  window.addEventListener("pointerup", (e) => {
+    // Ketukan singkat (bukan geser) -> cek bagian alat yang diketuk
+    if (tekan && !pinch && Math.hypot(e.clientX - tekan.x, e.clientY - tekan.y) < 12 && performance.now() - tekan.t < 500) {
+      ketuk(e.clientX, e.clientY);
+    }
+    tekan = null;
+  });
   window.addEventListener("pointermove", (e) => {
     if (drag === null || pinch) return;
     putarSemua((e.clientX - drag) * 0.01);
@@ -546,6 +747,15 @@
     last = now;
     if (state.putar) putarSemua(dt * 0.6);
     if (state.anim) Object.values(state.models).forEach((md) => md.mixer && md.mixer.update(dt));
+    ikutiPostcard(dt, now);
+    angkatModel(dt);
+    animasiFokus(dt);
+    Object.values(state.models).forEach((md) => {
+      const a = md.alur;
+      if (!a || !a.grup.visible) return;
+      if (a.pos < a.tujuan) a.pos = Math.min(a.tujuan, a.pos + dt * 1.1); // kecepatan aliran: ~1 modul / detik
+      gambarAlur(a, now);
+    });
 
     const tujuan = state.bongkar ? 1 : 0;
     if (bongkarT !== tujuan) {
@@ -568,6 +778,136 @@
   }
   requestAnimationFrame(loop);
 
+  /* ------------------------------------------------------------------ */
+  /* 10. Anti tremor: model mengejar pose postcard dengan halus          */
+  /* ------------------------------------------------------------------ */
+  const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
+  function ikutiPostcard(dt, now) {
+    const S = CFG.app.stabil || {};
+    const zona = S.zonaDiam ?? 0.006, zonaSdt = S.zonaDiamSudut ?? 0.6;
+    Object.values(state.ikut).forEach((k) => {
+      const o = k.el.object3D, t = k.target.object3D;
+      if (!o || !t) return;
+      if (state.kunci && o.visible) return; // dikunci: diam di tempat
+      if (t.visible) {
+        t.matrix.decompose(_p, _q, _s);
+        k.hilangSejak = 0;
+        if (!k.sudahAda) {
+          o.position.copy(_p); o.quaternion.copy(_q); o.scale.copy(_s);
+          k.sudahAda = true;
+        } else {
+          const lebar = _s.x || 1;
+          const dPos = o.position.distanceTo(_p) / lebar;          // dalam satuan lebar postcard
+          const dSdt = THREE.MathUtils.radToDeg(o.quaternion.angleTo(_q));
+          // Gerakan besar dikejar lebih cepat, getaran kecil diredam kuat (zona diam lunak)
+          const cepat = dPos > 0.08 || dSdt > 8 ? 2.5 : 1;
+          const a = 1 - Math.exp(-dt * (S.responsif || 10) * cepat);
+          const fPos = dPos < zona ? (dPos / zona) ** 2 : 1;
+          const fSdt = dSdt < zonaSdt ? (dSdt / zonaSdt) ** 2 : 1;
+          o.position.lerp(_p, a * fPos);
+          o.quaternion.slerp(_q, a * fSdt);
+          o.scale.lerp(_s, a);
+        }
+        o.visible = true;
+      } else if (k.sudahAda) {
+        if (!k.hilangSejak) k.hilangSejak = now;
+        if (now - k.hilangSejak > (S.tahanHilangMs ?? 600)) { o.visible = false; k.sudahAda = false; }
+      }
+    });
+  }
+
+  // Saat panel bawah terbuka, model digeser naik sedikit supaya tidak tertutup panel
+  let angkat = 0;
+  function angkatModel(dt) {
+    const panel = !$("#sheet-diagram").hidden || !$("#sheet-modul").hidden;
+    const tujuan = panel ? CFG.app.angkatSaatPanel ?? 0.3 : 0;
+    if (Math.abs(angkat - tujuan) < 1e-4) return;
+    angkat += (tujuan - angkat) * (1 - Math.exp(-dt * 8));
+    Object.values(state.ikut).forEach((k) => {
+      const o = k.pose.object3D;
+      if (o.userData.y0 === undefined) o.userData.y0 = o.position.y;
+      o.position.y = o.userData.y0 + angkat;
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 11. Ketuk bagian alat -> modul membesar & maju, bagian lain redup   */
+  /* ------------------------------------------------------------------ */
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  function ketuk(x, y) {
+    const m = state.aktif;
+    const md = m && state.models[m.id];
+    const k = m && state.ikut[m.id];
+    if (!md || !md.modul || !md.modul.length || !k || !k.el.object3D.visible) return;
+    const r = canvasEl().getBoundingClientRect();
+    ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+    scene.object3D.updateMatrixWorld(true);
+    ray.setFromCamera(ndc, scene.camera);
+    const hits = ray.intersectObjects(md.modul.map((x) => x.obj), true);
+    for (const h of hits) {
+      if (!bukanAliran(h.object)) continue;
+      let o = h.object;
+      while (o && o.parent !== md.wadah) o = o.parent;
+      const mod = md.modul.find((x) => x.obj === o);
+      if (mod) { if (!state.fokus || state.fokus.mod !== mod) bukaFokus(md, mod); return; }
+    }
+  }
+
+  function bukaFokus(md, mod) {
+    if (!$("#sheet-diagram").hidden) { $("#sheet-diagram").hidden = true; stopPlay(); tampilAlur(false); }
+    if (state.fokus && state.fokus.mod !== mod) resetModul(state.fokus.mod);
+    // Target: pusat modul pindah ke depan-tengah alat, diperbesar sampai ~70% ukuran alat
+    const A = md.kotakSemua, B = mod.box;
+    const cA = A.getCenter(new THREE.Vector3()), sA = A.getSize(new THREE.Vector3());
+    const cB = B.getCenter(new THREE.Vector3()), sB = B.getSize(new THREE.Vector3());
+    const skala = THREE.MathUtils.clamp((0.5 * Math.max(sA.x, sA.y)) / Math.max(sB.x, sB.y, 0.001), 1.2, 2.0);
+    const P = new THREE.Vector3(cA.x, cA.y, A.max.z + sB.z * skala * 0.5 + 0.06);
+    mod.tujuanPos = P.sub(cB.clone().multiplyScalar(skala)).add(mod.asalPos);
+    mod.tujuanScale = skala;
+    state.fokus = { md, mod, cfg: mod.cfg };
+    state.fokusT = 0;
+    terapkanSorotFokus();
+
+    const cfg = mod.cfg || {};
+    $("#mod-nama").textContent = cfg.nama || mod.obj.name.replace(/^LC_/, "").replace(/_/g, " ");
+    teks($("#mod-isi"), cfg.isi || "Penjelasan bagian ini belum ditulis di config.js. [CEK AHLI]");
+    const daftar = (state.aktif.diagram && state.aktif.diagram.langkah) || [];
+    const idx = cfg.langkah ? daftar.findIndex((l) => l.id === cfg.langkah) : -1;
+    $("#mod-langkah").hidden = idx < 0;
+    if (idx >= 0) $("#mod-langkah").textContent = `Langkah ${idx + 1} dari ${daftar.length} di alur proses · ${daftar[idx].tahap || ""}`;
+    $("#sheet-modul").hidden = false;
+  }
+
+  function terapkanSorotFokus() {
+    if (state.fokus) sorot(state.fokus.mod.obj.name, { nyala: false, redup: 0.12 });
+  }
+
+  function resetModul(mod) {
+    mod.obj.position.copy(mod.asalPos);
+    mod.obj.scale.copy(mod.asalScale);
+  }
+
+  // langsung = tanpa animasi (dipakai saat ganti marker / keluar AR)
+  function tutupFokus(langsung) {
+    $("#sheet-modul").hidden = true;
+    if (!state.fokus) return;
+    if (langsung) { resetModul(state.fokus.mod); state.fokus = null; state.fokusT = 0; sorot(null); return; }
+    state.fokus.keluar = true;
+  }
+  document.querySelectorAll("[data-tutup-fokus]").forEach((b) => b.addEventListener("click", () => tutupFokus()));
+
+  function animasiFokus(dt) {
+    const f = state.fokus;
+    if (!f) return;
+    state.fokusT = THREE.MathUtils.clamp(state.fokusT + (f.keluar ? -dt : dt) * 2.2, 0, 1);
+    const t = state.fokusT, e = t * t * (3 - 2 * t);
+    const mod = f.mod;
+    mod.obj.position.lerpVectors(mod.asalPos, mod.tujuanPos, e);
+    mod.obj.scale.copy(mod.asalScale).multiplyScalar(1 + (mod.tujuanScale - 1) * e);
+    if (f.keluar && t === 0) { resetModul(mod); state.fokus = null; sorot(null); }
+  }
+
   // Untuk uji di laptop: window.__ar.onFound(AR_CONFIG.markers[0])
-  window.__ar = { state, onFound, onLost, pilihLangkah, sorot };
+  window.__ar = { state, onFound, onLost, pilihLangkah, sorot, ketuk, bukaFokus, tutupFokus, bukaSheet };
 })();

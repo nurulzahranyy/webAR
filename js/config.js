@@ -19,6 +19,29 @@ window.AR_CONFIG = {
     maxTrack: 1,
     // Detik tanpa deteksi sebelum tips scan muncul
     tipsSetelahDetik: 8,
+
+    // ---- Stabilitas tampilan (anti tremor) ----
+    // Lapis 1: filter bawaan MindAR (One Euro Filter).
+    //   filterMinCF kecil = lebih halus, filterBeta kecil = lebih halus tapi lebih telat.
+    //   Bawaan MindAR: filterMinCF 0.001, filterBeta 1000.
+    // Lapis 2: penghalus di app.js (lerp + zona diam), angka di bawah.
+    // Kalau model terasa "telat ikut", naikkan `responsif` atau filterBeta.
+    // Kalau masih goyang, turunkan `responsif` atau naikkan `zonaDiam`.
+    // Saat panel Alur proses / info bagian terbuka, model digeser naik (satuan lebar postcard)
+    angkatSaatPanel: 0.35,
+    // Lama tiap langkah saat "Putar alur" (detik)
+    detikPerLangkah: 3.5,
+
+    stabil: {
+      filterMinCF: 0.0001,
+      filterBeta: 10,
+      warmupTolerance: 5,   // frame berturut-turut sebelum dianggap "ketemu"
+      missTolerance: 10,    // frame berturut-turut sebelum dianggap "hilang" (biar tidak kedip)
+      responsif: 10,        // kecepatan model mengejar posisi postcard (makin besar makin cepat)
+      zonaDiam: 0.006,      // geseran < 0,6% lebar postcard diabaikan (meredam getaran kecil)
+      zonaDiamSudut: 0.6,   // putaran < 0,6 derajat diabaikan
+      tahanHilangMs: 600,   // model tetap tampil sebentar saat postcard sekilas hilang
+    },
   },
 
   markers: [
@@ -67,12 +90,40 @@ window.AR_CONFIG = {
             isi: "Jarum otomatis mengambil beberapa mikroliter sampel dari vial lalu menyuntikkannya ke aliran pelarut. [CEK AHLI]" },
           { id: "kolom", label: "Kolom & oven", part: "LC_Column", tahap: "Pemisahan",
             isi: "Kolom berisi partikel sangat halus. Tiap senyawa tertahan berbeda-beda sehingga keluar di waktu berbeda (waktu retensi). Oven menjaga suhu kolom tetap. [CEK AHLI]" },
-          { id: "detektor", label: "Detektor PDA", part: "LC_Detector", tahap: "Deteksi",
+          { id: "detektor", label: "Detektor PDA", part: "LC_Detector_PDA", tahap: "Deteksi",
             isi: "Cahaya UV-Vis melewati sel alir. Senyawa yang lewat menyerap cahaya dan terbaca sebagai sinyal. PDA merekam banyak panjang gelombang sekaligus. [CEK AHLI]" },
           { id: "data", label: "Kromatogram", part: "LC_Chromatogram", tahap: "Data",
             isi: "Sinyal digambar jadi kromatogram. Posisi puncak membantu mengenali senyawa, luas puncak menunjukkan kadarnya. Sisa cairan masuk wadah limbah. [CEK AHLI]" },
         ],
       },
+      // Bagian yang bisa DIKETUK di model 3D (mode fokus).
+      // `part` = awalan nama objek Blender. Urutan dicek dari atas, yang pertama cocok dipakai.
+      // `langkah` = id langkah di diagram (opsional), supaya panel bisa bilang "langkah ke-n".
+      modul: [
+        { part: "LC_Bottle", nama: "Botol pelarut (reservoir)", langkah: "botol",
+          isi: "Wadah fase gerak, misalnya air, asetonitril, atau metanol. Selang di tiap botol menyalurkan pelarut ke degasser. [CEK AHLI]" },
+        { part: "LC_Degasser", nama: "Degasser", langkah: "degasser",
+          isi: "Membuang gelembung udara dari pelarut lewat membran bervakum, supaya tekanan dan sinyal detektor stabil. [CEK AHLI]" },
+        { part: "LC_Pump", nama: "Pompa", langkah: "pompa",
+          isi: "Dua piston bergantian mendorong pelarut dengan laju tetap dan tekanan sangat tinggi. Dua pompa (A dan B) bisa mencampur pelarut (gradien). [CEK AHLI]" },
+        { part: "LC_Autosampler", nama: "Autosampler (injektor)", langkah: "autosampler",
+          isi: "Rak vial sampel dan jarum otomatis. Jarum mengambil beberapa mikroliter sampel lalu menyuntikkannya ke aliran pelarut. [CEK AHLI]" },
+        { part: "LC_ColumnOven", nama: "Oven kolom & kolom", langkah: "kolom",
+          isi: "Kolom berisi partikel sangat halus tempat senyawa dipisahkan. Oven menjaga suhu kolom tetap supaya hasil konsisten. [CEK AHLI]" },
+        { part: "LC_Detector_PDA", nama: "Detektor PDA", langkah: "detektor",
+          isi: "Membaca senyawa yang keluar dari kolom dengan cahaya UV-Vis di banyak panjang gelombang sekaligus. [CEK AHLI]" },
+        { part: "LC_Detector_UV", nama: "Detektor UV-Vis",
+          isi: "Detektor tambahan yang membaca serapan cahaya UV-Vis pada panjang gelombang tertentu. [CEK AHLI]" },
+        { part: "LC_Detector_FL", nama: "Detektor fluoresensi",
+          isi: "Detektor untuk senyawa yang bisa berpendar (fluoresensi). Sangat peka untuk kadar sangat kecil. [CEK AHLI]" },
+        { part: "LC_Controller", nama: "Pengendali sistem",
+          isi: "Panel kendali untuk mengatur dan memantau semua modul (laju alir, suhu, status). [CEK AHLI]" },
+        { part: "LC_Chromatogram", nama: "Kromatogram (data)", langkah: "data",
+          isi: "Hasil akhir berupa grafik puncak. Waktu munculnya puncak membantu mengenali senyawa, luas puncak menunjukkan kadarnya. [CEK AHLI]" },
+        { part: "LC_Waste", nama: "Wadah limbah",
+          isi: "Menampung cairan sisa yang sudah melewati detektor. [CEK AHLI]" },
+      ],
+
       fitur: { bongkar: false },
     },
 

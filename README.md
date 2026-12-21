@@ -49,3 +49,9 @@ Makin detail nama objek di script Blender (mis. `GC_Injector`, `GC_Column`, `MS_
 - Model .glb terkompres Draco didukung (decoder dari gstatic).
 - `rotation: "0 0 0"` = model "pop-up" menghadap kamera; `"90 0 0"` = berdiri tegak lurus permukaan postcard.
 - Tombol **Bongkar** = eksperimen fase lanjut (memisahkan bagian model). Nanti bisa diganti animasi buatan Blender.
+
+## Fitur interaksi (Des 21 2026)
+- **Anti tremor**: model tidak menempel langsung ke target MindAR, tapi "mengejar" posenya dengan halus (lerp + zona diam), ditambah filter MindAR yang lebih halus. Atur di `app.stabil` (config.js). Uji kamera palsu: getaran turun dari ~1,5–2,3 px/frame jadi ~0,3 px/frame.
+- **Kunci posisi**: tombol chip. Model diam di layar walau HP digeser atau postcard hilang.
+- **Alur proses animasi**: buka "Alur proses" → "Putar alur". Garis oranye menyala dan bola cahaya bergerak berurutan lewat tiap modul (nomor 1..n + label 3D), modul aktif disorot. Titik diambil dari `diagram.langkah[].part`.
+- **Ketuk bagian alat → fokus**: ketuk modul di model 3D. Modul membesar & maju ke depan, bagian lain transparan, panel info muncul + tombol "Kembali ke alat utuh". Isi panel dari `modul` di config.js (awalan nama objek Blender `LC_...`).

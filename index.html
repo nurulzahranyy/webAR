@@ -107,6 +107,7 @@
         <button class="chip" data-act="diagram" aria-controls="sheet-diagram">Alur proses</button>
         <button class="chip" data-act="anim" aria-pressed="true" hidden>Jeda animasi</button>
         <button class="chip" data-act="putar" aria-pressed="false">Putar model</button>
+        <button class="chip" data-act="kunci" aria-pressed="false">Kunci posisi</button>
         <button class="chip" data-act="bongkar" aria-pressed="false" hidden>Bongkar</button>
       </div>
       <button class="link-pill" data-act="detail">Lihat Penjelasan Lengkap</button>
@@ -122,6 +123,18 @@
           <button id="diag-prev" class="btn small outline" aria-label="Sebelumnya">‹</button>
           <button id="diag-play" class="btn small solid" aria-pressed="false">Putar alur</button>
           <button id="diag-next" class="btn small outline" aria-label="Berikutnya">›</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Panel fokus modul (muncul saat bagian alat diketuk) -->
+    <aside id="sheet-modul" class="sheet sheet-modul" hidden>
+      <div class="sheet-head"><h3 id="mod-nama">Bagian alat</h3><button class="x" data-tutup-fokus aria-label="Tutup">×</button></div>
+      <div class="sheet-body">
+        <p id="mod-langkah" class="mod-langkah" hidden></p>
+        <p id="mod-isi" class="diag-detail"></p>
+        <div class="row">
+          <button class="btn small solid" data-tutup-fokus>‹ Kembali ke alat utuh</button>
         </div>
       </div>
     </aside>

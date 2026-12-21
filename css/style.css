@@ -173,6 +173,9 @@ button { font-family: inherit; cursor: pointer; }
 .flow .tahap { font-size: 11px; color: var(--muted); }
 .diag-detail { margin: 10px 0 12px; font-size: 15px; line-height: 1.45; color: #2f4e3a; min-height: 3em; }
 .row { display: flex; gap: 10px; justify-content: center; }
+.sheet-modul { max-height: 40vh; }
+#sheet-diagram { max-height: 46vh; }
+.mod-langkah { margin: 4px 0 0; display: inline-block; background: #ffe9d4; color: #b4540a; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 700; }
 
 /* ---------- 4. detail ---------- */
 #detail { z-index: 25; }
