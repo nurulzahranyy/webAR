@@ -515,6 +515,8 @@
   /* 7. Target ditemukan / hilang                                        */
   /* ------------------------------------------------------------------ */
   function onFound(m) {
+    // Posisi dikunci & postcard lain ikut tertangkap kamera (mis. orang lain sedang scan): abaikan
+    if (state.kunci && state.aktif && state.aktif.id !== m.id) return;
     clearTimeout(state.tipsTimer);
     $("#scan-guide").hidden = true;
     $("#scan-tips").hidden = true;
@@ -795,10 +797,11 @@
   function ikutiPostcard(dt, now) {
     const S = CFG.app.stabil || {};
     const zona = S.zonaDiam ?? 0.006, zonaSdt = S.zonaDiamSudut ?? 0.6;
-    Object.values(state.ikut).forEach((k) => {
+    Object.entries(state.ikut).forEach(([id, k]) => {
       const o = k.el.object3D, t = k.target.object3D;
       if (!o || !t) return;
-      if (state.kunci && o.visible) return; // dikunci: diam di tempat
+      if (state.kunci && o.visible) return; // dikunci: diam di tempat walau postcard sudah tidak terlihat
+      if (state.kunci && state.aktif && state.aktif.id !== id) return; // postcard lain tidak dimunculkan saat dikunci
       if (t.visible) {
         t.matrix.decompose(_p, _q, _s);
         k.hilangSejak = 0;

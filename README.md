@@ -67,3 +67,5 @@ Makin detail nama objek di script Blender (mis. `GC_Injector`, `GC_Column`, `MS_
 - **Auto zoom alur** (21 Des 2026): saat panel Alur proses terbuka (Putar alur atau pilih langkah), model otomatis "mendekat"
   ke modul langkah aktif (pusat modul dipindah ke tengah, diperbesar s.d. `app.zoomAlurMaks` = 2,5x). Tutup panel = kembali utuh.
   Atur di config.js: `zoomAlur`, `zoomAlurMaks`, `zoomKecepatan`.
+- **Petunjuk Penggunaan** (21 Des 2026, desain Figma terbaru): 5 langkah alur penggunaan termasuk Kunci posisi & Alur proses.
+  Kunci posisi: model tetap tampil walau postcard tidak lagi terlihat; postcard LAIN yang tertangkap kamera diabaikan sampai kunci dilepas.
