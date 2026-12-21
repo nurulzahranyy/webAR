@@ -677,7 +677,7 @@
     teks($("#diag-detail"), `${i + 1}. ${l.label}: ${l.isi}`);
     const aktifBtn = document.querySelector(`#diag-flow button[data-i="${i}"]`);
     if (aktifBtn) aktifBtn.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    sorot(l.part);
+    sorot(l.part, { redup: CFG.app.redupAlur ?? 0.8 });
     alurKe(i);
   }
   $("#diag-prev").addEventListener("click", () => { stopPlay(); pilihLangkah(state.langkah - 1); });
@@ -927,7 +927,7 @@
   }
 
   function terapkanSorotFokus() {
-    if (state.fokus) sorot(state.fokus.mod.obj.name, { nyala: false, redup: 0.12 });
+    if (state.fokus) sorot(state.fokus.mod.obj.name, { nyala: false, redup: CFG.app.redupFokus ?? 0.65 });
   }
 
   function resetModul(mod) {

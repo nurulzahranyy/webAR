@@ -31,6 +31,9 @@ window.AR_CONFIG = {
     angkatSaatPanel: 0.35,
     // Saat Alur proses diputar / langkah dipilih: model otomatis zoom ke modul yang sedang aktif
     zoomAlur: true,
+    // Bagian lain yang TIDAK disorot: 1 = tetap utuh berwarna, 0 = hilang. Nilai tinggi = warna tetap kelihatan.
+    redupAlur: 0.8,        // saat Alur proses
+    redupFokus: 0.65,      // saat bagian alat diketuk (fokus)
     zoomAlurMaks: 2.5,     // zoom maksimal (modul kecil seperti kuadrupol)
     zoomKecepatan: 2.5,    // makin besar makin cepat pindah fokus
     // Saat bagian alat diketuk: bagian itu diperbesar maksimal sekian kali (bagian kecil seperti kuadrupol jadi jelas)
