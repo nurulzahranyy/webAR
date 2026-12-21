@@ -13,8 +13,8 @@ window.AR_CONFIG = {
     subjudul: "BBPOM di MATARAM",
     // targets.mind berisi 2 gambar (urutan = targetIndex):
     //   0 = assets/targets/mkr_002_uhplc-postcard.png (postcard UHPLC desain Nurul, versi contoh)
-    //   1 = assets/targets/mkr_000_contoh-mindar.png  (kartu contoh MindAR, sementara untuk GC-MS)
-    // WAJIB compile ulang dari file postcard FINAL yang dicetak.
+    //   1 = assets/targets/mkr_003_gcms-postcard.png  (postcard GC-MS FINAL desain Nurul, 21 Des 2026)
+    // Kalau desain postcard yang dicetak berubah, compile ulang targets.mind dari file finalnya.
     targetSrc: "assets/targets/targets.mind",
     maxTrack: 1,
     // Detik tanpa deteksi sebelum tips scan muncul
@@ -29,6 +29,8 @@ window.AR_CONFIG = {
     // Kalau masih goyang, turunkan `responsif` atau naikkan `zonaDiam`.
     // Saat panel Alur proses / info bagian terbuka, model digeser naik (satuan lebar postcard)
     angkatSaatPanel: 0.35,
+    // Saat bagian alat diketuk: bagian itu diperbesar maksimal sekian kali (bagian kecil seperti kuadrupol jadi jelas)
+    fokusMaks: 3,
     // Lama tiap langkah saat "Putar alur" (detik)
     detikPerLangkah: 3.5,
 
@@ -60,10 +62,10 @@ window.AR_CONFIG = {
 
       model: {
         src: "assets/models/mdl_002_uhplc.glb",
-        // Lebar postcard = 1 unit. Model asli kira-kira 1 m lebar; skala 0,9 = hampir selebar postcard.
+        // Lebar postcard = 1 unit. Model asli kira-kira 1 m lebar; skala 1,1 = sedikit lebih lebar dari postcard.
         // Pengguna juga bisa cubit 2 jari (pinch) untuk perbesar/perkecil.
-        scale: 0.9,
-        position: "0 -0.3 0.08",
+        scale: 1.1,
+        position: "0 -0.36 0.1",
         rotation: "0 0 0",
         // Klip animasi dari Blender (mdl_002_uhplc.py). Diputar otomatis saat postcard terdeteksi.
         animasi: { klip: "LC_Animasi", autoplay: true, kecepatan: 1 },
@@ -132,68 +134,95 @@ window.AR_CONFIG = {
       targetIndex: 1,
       nama: "GC-MS",
       namaPanjang: "Gas Chromatography – Mass Spectrometry",
-      lokasi: "Laboratorium [CEK AHLI: nama ruang]",
       kategori: "Instrumen analisis kimia",
+      lokasi: "Laboratorium [CEK AHLI: nama ruang]",
+      gambar: "assets/images/img_014_gcms-alat.webp",
       ringkas:
-        "Alat untuk memisahkan campuran senyawa (GC) lalu mengenali tiap senyawa dari massanya (MS). [CEK AHLI]",
+        "GC-MS (Kromatografi Gas – Spektrometri Massa) menggabungkan dua alat: GC memisahkan campuran senyawa satu per satu, lalu MS mengenali tiap senyawa dari pola pecahan massanya, seperti sidik jari.",
+      fungsi:
+        "Mengenali dan mengukur kadar senyawa yang mudah menguap dan tahan panas, misalnya cemaran pada pangan, residu pestisida, atau bahan terlarang pada kosmetik. [CEK AHLI]",
 
       model: {
-        src: "assets/models/mdl_001_gcms.glb", // belum ada -> placeholder dipakai
+        src: "assets/models/mdl_001_gcms.glb",
         placeholder: "gcms",
-        // Lebar postcard = 1 unit di MindAR. Model GC-MS asli kira-kira 1,6 m,
-        // jadi skala ~0,45 supaya pas di atas postcard. Sesuaikan setelah .glb jadi.
-        scale: 0.45,
-        position: "0 -0.4 0.05", // x y z dalam satuan lebar postcard (0,0 = tengah postcard)
-        // "0 0 0" = model "pop-up" menghadap kamera (paling enak saat postcard dipegang tegak).
-        // "90 0 0" = model berdiri tegak lurus dari permukaan (enak kalau postcard di meja).
+        // Lebar postcard = 1 unit. Model asli kira-kira 1 m lebar x 1,16 m tinggi (dengan autosampler).
+        // Skala 1,05 = kira-kira selebar postcard. Pengguna juga bisa cubit 2 jari untuk zoom.
+        scale: 1.05,
+        position: "0.04 -0.42 0.1",
         rotation: "0 0 0",
+        // Klip animasi dari Blender (mdl_001_gcms.py). Diputar otomatis saat postcard terdeteksi.
+        animasi: { klip: "GCMS_Animasi", autoplay: true, kecepatan: 1 },
       },
 
       info: [
         {
-          judul: "Fungsi utama",
-          isi: "Mengidentifikasi dan mengukur senyawa yang mudah menguap di dalam sampel, misalnya pelarut, residu pestisida, atau bahan aktif tertentu. [CEK AHLI]",
-        },
-        {
           judul: "Cara kerja singkat",
-          isi: "Sampel diuapkan, dibawa gas helium melewati kolom panjang sehingga senyawanya keluar satu per satu, lalu tiap senyawa dipecah jadi ion dan 'ditimbang' massanya. Pola massanya seperti sidik jari senyawa. [CEK AHLI]",
+          isi: "Bayangkan lomba lari: semua senyawa start bareng di kolom panjang, tapi sampai finish di waktu berbeda. Di garis finish, tiap senyawa dipecah jadi kepingan kecil dan polanya dicocokkan dengan pustaka sidik jari senyawa.",
         },
         {
           judul: "Contoh pengujian",
-          isi: "Contoh: cemaran pelarut pada produk, residu pestisida, atau bahan berbahaya pada kosmetik dan obat tradisional. [CONTOH, CEK AHLI]",
+          isi: "Cemaran 3-MCPD pada kecap, residu pestisida, minyak mineral pada air minum kemasan, 1,4-dioksan pada kosmetik, serta identifikasi bahan obat (mikonazol, metronidazol) yang tidak boleh ada di kosmetik. [CONTOH, CEK AHLI]",
+        },
+        {
+          judul: "Kenapa harus hampa udara?",
+          isi: "Bagian MS dijaga hampa udara oleh pompa vakum, supaya ion bisa terbang ke detektor tanpa menabrak molekul udara. [CEK AHLI]",
         },
       ],
 
-      // Diagram alur proses. `part` = awalan nama objek di Blender
-      // (GC_, MS_, AS_, GAS_, PC_). Saat langkah dipilih, bagian itu disorot di 3D.
-      // Kalau nanti nama objek Blender lebih detail (mis. "GC_Injector"),
-      // isi `part` dengan nama itu supaya sorotannya lebih tepat.
+      // `part` = nama/awalan objek di model Blender (anak langsung "GCMS"). Saat langkah dipilih, bagian itu disorot.
       diagram: {
         judul: "Alur proses di dalam GC-MS",
         langkah: [
-          { id: "sampel", label: "Autosampler", part: "AS_", tahap: "Persiapan",
-            isi: "Jarum otomatis mengambil sedikit sampel cair (sekitar 1 µL) dari vial. [CEK AHLI]" },
-          { id: "injektor", label: "Injektor", part: "GC_", tahap: "GC",
-            isi: "Sampel disuntikkan ke ruang panas sehingga langsung menguap. [CEK AHLI]" },
-          { id: "gas", label: "Gas pembawa", part: "GAS_", tahap: "GC",
-            isi: "Gas helium dari tabung mendorong uap sampel masuk ke kolom. [CEK AHLI]" },
-          { id: "kolom", label: "Kolom dalam oven", part: "GC_", tahap: "GC",
-            isi: "Kolom tipis berpuluh meter di dalam oven memisahkan senyawa. Tiap senyawa keluar di waktu berbeda (waktu retensi). [CEK AHLI]" },
-          { id: "ionisasi", label: "Sumber ion", part: "MS_", tahap: "MS",
-            isi: "Senyawa yang keluar ditembak elektron sehingga pecah menjadi ion-ion bermuatan. [CEK AHLI]" },
-          { id: "analisator", label: "Penganalisis massa", part: "MS_", tahap: "MS",
-            isi: "Filter (umumnya quadrupole) memilah ion berdasarkan perbandingan massa per muatan (m/z). [CEK AHLI]" },
-          { id: "detektor", label: "Detektor", part: "MS_", tahap: "MS",
-            isi: "Ion yang lolos dihitung dan diubah menjadi sinyal listrik. [CEK AHLI]" },
-          { id: "data", label: "Komputer", part: "PC_", tahap: "Data",
-            isi: "Hasilnya berupa kromatogram dan spektrum massa, dicocokkan dengan pustaka untuk mengenali senyawa. [CEK AHLI]" },
+          { id: "gas", label: "Gas pembawa", part: "GAS_Supply", tahap: "Persiapan",
+            isi: "Gas inert, umumnya helium, mengalir terus dari tabung lewat regulator ke GC. Gas ini yang nanti mendorong sampel melewati kolom. [CEK AHLI]" },
+          { id: "sampel", label: "Autosampler", part: "AS_Autosampler", tahap: "Persiapan",
+            isi: "Lengan robot bergerak ke vial, jarum suntik mengambil sekitar 1 µL sampel. Pada metode headspace, vial dipanaskan dulu dan yang diambil uapnya. [CEK AHLI]" },
+          { id: "injektor", label: "Injektor", part: "GC_Injector", tahap: "GC",
+            isi: "Sampel disuntik ke injektor yang sangat panas (bisa sampai 400 °C) sehingga langsung menguap dan terbawa gas pembawa. [CEK AHLI]" },
+          { id: "kolom", label: "Kolom dalam oven", part: "GC_Oven", tahap: "GC",
+            isi: "Kolom tipis sepanjang puluhan meter digulung di dalam oven. Suhu oven dinaikkan bertahap sehingga senyawa keluar satu per satu (waktu retensi). [CEK AHLI]" },
+          { id: "transfer", label: "Transfer line", part: "MS_TransferLine", tahap: "GC → MS",
+            isi: "Pipa berpemanas membawa senyawa dari kolom GC ke MS supaya tidak mengembun di jalan. [CEK AHLI]" },
+          { id: "ionisasi", label: "Sumber ion", part: "MS_IonSource", tahap: "MS",
+            isi: "Di ruang hampa udara, senyawa ditembak elektron (standar 70 eV) sehingga pecah jadi ion-ion dengan pola yang khas. [CEK AHLI]" },
+          { id: "analisator", label: "Quadrupole", part: "MS_Quadrupole", tahap: "MS",
+            isi: "Empat batang logam bertegangan listrik menyaring ion berdasarkan massa per muatan (m/z), hanya ion tertentu yang lolos tiap saat. [CEK AHLI]" },
+          { id: "detektor", label: "Detektor", part: "MS_Detector", tahap: "MS",
+            isi: "Ion yang lolos dihitung oleh pengganda elektron (electron multiplier) dan diubah jadi sinyal listrik. [CEK AHLI]" },
+          { id: "data", label: "Data", part: "DATA_Chromatogram", tahap: "Data",
+            isi: "Hasilnya kromatogram dan spektrum massa. Spektrum dicocokkan dengan pustaka (mis. NIST) untuk mengenali senyawa, luas puncak untuk menghitung kadar. [CEK AHLI]" },
         ],
       },
 
-      // FASE LANJUT (eksperimen): tombol "Bongkar" memisahkan bagian-bagian model
-      // supaya bagian dalam terlihat. Nanti bisa diganti animasi buatan Blender
-      // (clip glTF bernama "explode") yang diputar dengan animation-mixer.
-      fitur: { bongkar: true },
+      // Bagian yang bisa DIKETUK di model 3D (mode fokus). Dicek dari atas, yang pertama cocok dipakai.
+      modul: [
+        { part: "GAS_Supply", nama: "Tabung gas pembawa", langkah: "gas",
+          isi: "Sumber gas inert (umumnya helium) yang mengalir terus selama alat bekerja. Regulator menurunkan tekanan gas dari tabung. [CEK AHLI: jenis gas di BBPOM Mataram]" },
+        { part: "AS_Autosampler", nama: "Autosampler (robot sampel)", langkah: "sampel",
+          isi: "Robot yang bergerak di rel dengan jarum suntik, rak vial, dan stasiun cuci jarum. Bisa menyuntik cairan, uap headspace, atau memakai serat SPME secara otomatis. [CEK AHLI]" },
+        { part: "GC_Injector", nama: "Injektor", langkah: "injektor",
+          isi: "Port suntik berpemanas di atas GC. Sampel cair langsung menguap di sini lalu didorong gas pembawa ke kolom. [CEK AHLI]" },
+        { part: "GC_Oven", nama: "Oven & kolom kapiler", langkah: "kolom",
+          isi: "Kolom kapiler tipis yang digulung, dipanaskan oven berkipas sampai sekitar 450 °C. Di sinilah campuran senyawa dipisahkan. [CEK AHLI]" },
+        { part: "GC_Unit", nama: "Kromatografi gas (GC)", langkah: "kolom",
+          isi: "Badan GC dengan pintu oven dan layar sentuh untuk mengatur suhu dan aliran gas. [CEK AHLI]" },
+        { part: "MS_TransferLine", nama: "Transfer line", langkah: "transfer",
+          isi: "Pipa berpemanas yang menghubungkan ujung kolom GC ke sumber ion MS. [CEK AHLI]" },
+        { part: "MS_IonSource", nama: "Sumber ion", langkah: "ionisasi",
+          isi: "Filamen panas menembakkan elektron ke senyawa sehingga pecah jadi ion bermuatan. [CEK AHLI]" },
+        { part: "MS_Quadrupole", nama: "Quadrupole (penyaring massa)", langkah: "analisator",
+          isi: "Empat batang logam sejajar dengan tegangan listrik yang berubah cepat. Hanya ion dengan m/z tertentu yang bisa lolos sampai ujung. [CEK AHLI]" },
+        { part: "MS_Detector", nama: "Detektor ion", langkah: "detektor",
+          isi: "Pengganda elektron yang mengubah tiap ion yang datang menjadi sinyal listrik yang bisa dihitung. [CEK AHLI]" },
+        { part: "MS_Vacuum", nama: "Ruang vakum & pompa turbo",
+          isi: "Pompa turbo berputar sangat cepat untuk menjaga ruang MS hampa udara, supaya ion tidak menabrak molekul udara. [CEK AHLI]" },
+        { part: "MS_Unit", nama: "Spektrometer massa (MS)", langkah: "ionisasi",
+          isi: "Badan MS berisi ruang hampa udara dengan sumber ion, quadrupole, dan detektor. [CEK AHLI]" },
+        { part: "DATA_Chromatogram", nama: "Kromatogram & spektrum massa", langkah: "data",
+          isi: "Kiri: kromatogram (tiap puncak = satu senyawa). Kanan: spektrum massa senyawa itu, pola batangnya seperti sidik jari. Contoh grafik ilustratif. [CEK AHLI]" },
+      ],
+
+      fitur: { bongkar: false },
     },
   ],
 };

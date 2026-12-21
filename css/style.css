@@ -184,7 +184,7 @@ button { font-family: inherit; cursor: pointer; }
 .dt-head .btn-round { position: absolute; left: 0; }
 .dt-head h2 { margin: 0; font-size: 40px; font-weight: 700; color: var(--ink); }
 .dt-gambar { margin: 22px 0 0; background: #fff; border: 12px solid var(--blue); border-radius: 30px; padding: 8px; overflow: hidden; }
-.dt-gambar img { display: block; width: 100%; height: auto; border-radius: 16px; }
+.dt-gambar img { display: block; width: 100%; height: auto; max-height: 62vh; object-fit: contain; border-radius: 16px; }
 .dt-nama { margin: 18px 0 0; text-align: center; font-size: 44px; font-weight: 700; color: var(--ink); }
 .dt-panjang { margin: 2px 0 0; text-align: center; color: var(--muted); font-size: 15px; }
 .dt-lokasi { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px 0 0; font-size: 22px; color: #7f97a5; }

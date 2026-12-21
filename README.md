@@ -22,14 +22,14 @@ web/
 ```
 
 ## Status placeholder
-- **Marker**: `targets.mind` masih contoh MindAR (gambar `mkr_000_contoh-mindar.png`). Ganti dengan hasil compile `mkr_001_gcms.png` di MindAR Image Target Compiler (https://hiukim.github.io/mind-ar-js-doc/tools/compile).
+- **Marker** (21 Des 2026): `targets.mind` = [0] `mkr_002_uhplc-postcard.png`, [1] `mkr_003_gcms-postcard.png` (postcard GC-MS final). Compile ulang kalau desain cetak berubah (MindAR Image Target Compiler: https://hiukim.github.io/mind-ar-js-doc/tools/compile).
 - **Model**: kalau `assets/models/mdl_001_gcms.glb` belum ada, app.js otomatis menampilkan model GC-MS sederhana dari kotak/tabung (bagian bernama `GC_`, `MS_`, `AS_`, `GAS_`, `PC_`).
 - **Teks** bertanda `[CEK AHLI]` masih draft.
 
 ## Cara uji cepat
 1. **Di laptop** (localhost dihitung aman, jadi kamera boleh):
    `cd web && python3 -m http.server 8000` → buka `http://localhost:8000` di Chrome.
-   Tampilkan `assets/targets/mkr_000_contoh-mindar.png` di layar HP, arahkan ke webcam.
+   Tampilkan `assets/targets/mkr_003_gcms-postcard.png` (atau `mkr_002_uhplc-postcard.png`) di layar HP, arahkan ke webcam.
 2. **Di HP** (wajib HTTPS): upload folder `web/` ke GitHub Pages / Netlify (drag & drop) / Vercel,
    atau sementara pakai tunnel HTTPS (mis. `npx localtunnel --port 8000` / `cloudflared tunnel --url http://localhost:8000`).
 3. Debug tanpa kamera: buka console lalu `__ar.onFound(AR_CONFIG.markers[0])` untuk memunculkan UI.
@@ -55,3 +55,12 @@ Makin detail nama objek di script Blender (mis. `GC_Injector`, `GC_Column`, `MS_
 - **Kunci posisi**: tombol chip. Model diam di layar walau HP digeser atau postcard hilang.
 - **Alur proses animasi**: buka "Alur proses" → "Putar alur". Garis oranye menyala dan bola cahaya bergerak berurutan lewat tiap modul (nomor 1..n + label 3D), modul aktif disorot. Titik diambil dari `diagram.langkah[].part`.
 - **Ketuk bagian alat → fokus**: ketuk modul di model 3D. Modul membesar & maju ke depan, bagian lain transparan, panel info muncul + tombol "Kembali ke alat utuh". Isi panel dari `modul` di config.js (awalan nama objek Blender `LC_...`).
+
+## GC-MS (Des 21 2026)
+- Model `assets/models/mdl_001_gcms.glb` (0,55 MB, dari `blender/mdl_001_gcms.py`) + animasi `GCMS_Animasi` (12 detik, loop).
+- Anak langsung node `GCMS` = modul yang bisa diketuk: `GAS_Supply`, `AS_Autosampler`, `GC_Unit`, `GC_Injector`, `GC_Oven`,
+  `MS_Unit`, `MS_TransferLine`, `MS_Vacuum`, `MS_IonSource`, `MS_Quadrupole`, `MS_Detector`, `DATA_Chromatogram`.
+- Alur proses 9 langkah (gas → autosampler → injektor → kolom → transfer line → sumber ion → quadrupole → detektor → data).
+- Marker = postcard GC-MS final `mkr_003_gcms-postcard.png` (targetIndex 1). Dulu sempat pakai kartu contoh MindAR: Catatan: PNG kartu contoh punya tag orientasi EXIF,
+  jadi di browser tampil TEGAK (372x674). Kalau uji dengan gambar ini, tampilkan versi tegaknya.
+- Ukuran model diperbesar: UHPLC skala 1,1, GC-MS 1,05 (1 = selebar postcard). `app.fokusMaks` = batas perbesaran saat bagian diketuk.

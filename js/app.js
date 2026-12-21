@@ -235,7 +235,9 @@
   /* ------------------------------------------------------------------ */
   /* 4b. Analisis model: kotak tiap modul + jalur alur proses            */
   /* ------------------------------------------------------------------ */
-  const BUKAN_MODUL = /^LC_(Flow|Tube)/i;
+  // Objek aliran/partikel animasi: tidak dihitung sebagai modul & tidak bisa diketuk
+  const BUKAN_MODUL = /^(LC_(Flow|Tube)|GAS_Flow|GC_Band|MS_Ion(_|$))/i;
+  const AWALAN_MODUL = /^(LC|GC|MS|AS|GAS|DATA)_/;
   const _m4 = new THREE.Matrix4();
   const _b3 = new THREE.Box3();
 
@@ -258,9 +260,9 @@
   };
 
   function siapkanModul(md, m) {
-    // Wadah = objek induk yang anak-anaknya adalah modul (di model UHPLC: "LC_UHPLC")
+    // Wadah = objek induk yang anak-anaknya adalah modul (UHPLC: "LC_UHPLC", GC-MS: "GCMS")
     let wadah = null;
-    md.root.traverse((o) => { if (!wadah && o.children.filter((c) => /^LC_/.test(c.name)).length > 2) wadah = o; });
+    md.root.traverse((o) => { if (!wadah && o.children.filter((c) => AWALAN_MODUL.test(c.name)).length > 2) wadah = o; });
     md.wadah = wadah || md.root;
     md.modul = [];
     md.kotakSemua = boxLokal(md.wadah, bukanAliran);
@@ -861,7 +863,8 @@
     const A = md.kotakSemua, B = mod.box;
     const cA = A.getCenter(new THREE.Vector3()), sA = A.getSize(new THREE.Vector3());
     const cB = B.getCenter(new THREE.Vector3()), sB = B.getSize(new THREE.Vector3());
-    const skala = THREE.MathUtils.clamp((0.5 * Math.max(sA.x, sA.y)) / Math.max(sB.x, sB.y, 0.001), 1.2, 2.0);
+    // Bagian kecil (mis. kuadrupol GC-MS) boleh diperbesar lebih banyak, maks `app.fokusMaks` kali
+    const skala = THREE.MathUtils.clamp((0.5 * Math.max(sA.x, sA.y)) / Math.max(sB.x, sB.y, 0.001), 1.2, CFG.app.fokusMaks || 3);
     const P = new THREE.Vector3(cA.x, cA.y, A.max.z + sB.z * skala * 0.5 + 0.06);
     mod.tujuanPos = P.sub(cB.clone().multiplyScalar(skala)).add(mod.asalPos);
     mod.tujuanScale = skala;
@@ -870,7 +873,7 @@
     terapkanSorotFokus();
 
     const cfg = mod.cfg || {};
-    $("#mod-nama").textContent = cfg.nama || mod.obj.name.replace(/^LC_/, "").replace(/_/g, " ");
+    $("#mod-nama").textContent = cfg.nama || mod.obj.name.replace(AWALAN_MODUL, "").replace(/_/g, " ");
     teks($("#mod-isi"), cfg.isi || "Penjelasan bagian ini belum ditulis di config.js. [CEK AHLI]");
     const daftar = (state.aktif.diagram && state.aktif.diagram.langkah) || [];
     const idx = cfg.langkah ? daftar.findIndex((l) => l.id === cfg.langkah) : -1;
