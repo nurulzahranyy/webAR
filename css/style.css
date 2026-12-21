@@ -101,6 +101,13 @@ button { font-family: inherit; cursor: pointer; }
 .warn { background: #fff3e2; color: #8a4b00; border-radius: 12px; padding: 10px 12px; font-size: 14px; text-align: left; }
 .tiny { font-size: 12px; color: var(--muted); margin: 16px 0 0; }
 #error .card-actions { margin-top: 24px; }
+/* Petunjuk Penggunaan — desain Figma 21 Des 2026: kartu lebih ramping, 4 langkah rata kanan-kiri */
+#petunjuk .card { width: 81%; max-width: 380px; padding: 44px 22px 32px; border-radius: 30px; }
+#petunjuk .grad { font-size: clamp(32px, 9.4vw, 42px); margin-bottom: 26px; }
+#petunjuk .steps { max-width: 250px; padding-left: 24px; font-size: 17px; line-height: 1.3; font-weight: 500; text-align: justify; color: #2f4e3a; }
+#petunjuk .steps li { margin-bottom: 0; padding-left: 2px; }
+#petunjuk .card-actions { margin-top: 10vh; gap: 10px; }
+#petunjuk .card-actions .btn { width: 72%; min-height: 48px; }
 #error-isi { color: #2f4e3a; }
 
 /* ---------- 3. scan AR ---------- */
