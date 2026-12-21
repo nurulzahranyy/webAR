@@ -29,6 +29,10 @@ window.AR_CONFIG = {
     // Kalau masih goyang, turunkan `responsif` atau naikkan `zonaDiam`.
     // Saat panel Alur proses / info bagian terbuka, model digeser naik (satuan lebar postcard)
     angkatSaatPanel: 0.35,
+    // Saat Alur proses diputar / langkah dipilih: model otomatis zoom ke modul yang sedang aktif
+    zoomAlur: true,
+    zoomAlurMaks: 2.5,     // zoom maksimal (modul kecil seperti kuadrupol)
+    zoomKecepatan: 2.5,    // makin besar makin cepat pindah fokus
     // Saat bagian alat diketuk: bagian itu diperbesar maksimal sekian kali (bagian kecil seperti kuadrupol jadi jelas)
     fokusMaks: 3,
     // Lama tiap langkah saat "Putar alur" (detik)
@@ -90,7 +94,7 @@ window.AR_CONFIG = {
             isi: "Piston pompa mendorong pelarut dengan laju tetap dan tekanan sangat tinggi. Pada UHPLC tekanannya bisa ratusan sampai lebih dari seribu bar. [CEK AHLI]" },
           { id: "autosampler", label: "Autosampler", part: "LC_Autosampler", tahap: "Injeksi",
             isi: "Jarum otomatis mengambil beberapa mikroliter sampel dari vial lalu menyuntikkannya ke aliran pelarut. [CEK AHLI]" },
-          { id: "kolom", label: "Kolom & oven", part: "LC_Column", tahap: "Pemisahan",
+          { id: "kolom", label: "Kolom & oven", part: "LC_ColumnOven_1", tahap: "Pemisahan",
             isi: "Kolom berisi partikel sangat halus. Tiap senyawa tertahan berbeda-beda sehingga keluar di waktu berbeda (waktu retensi). Oven menjaga suhu kolom tetap. [CEK AHLI]" },
           { id: "detektor", label: "Detektor PDA", part: "LC_Detector_PDA", tahap: "Deteksi",
             isi: "Cahaya UV-Vis melewati sel alir. Senyawa yang lewat menyerap cahaya dan terbaca sebagai sinyal. PDA merekam banyak panjang gelombang sekaligus. [CEK AHLI]" },

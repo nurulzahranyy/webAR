@@ -64,3 +64,6 @@ Makin detail nama objek di script Blender (mis. `GC_Injector`, `GC_Column`, `MS_
 - Marker = postcard GC-MS final `mkr_003_gcms-postcard.png` (targetIndex 1). Dulu sempat pakai kartu contoh MindAR: Catatan: PNG kartu contoh punya tag orientasi EXIF,
   jadi di browser tampil TEGAK (372x674). Kalau uji dengan gambar ini, tampilkan versi tegaknya.
 - Ukuran model diperbesar: UHPLC skala 1,1, GC-MS 1,05 (1 = selebar postcard). `app.fokusMaks` = batas perbesaran saat bagian diketuk.
+- **Auto zoom alur** (21 Des 2026): saat panel Alur proses terbuka (Putar alur atau pilih langkah), model otomatis "mendekat"
+  ke modul langkah aktif (pusat modul dipindah ke tengah, diperbesar s.d. `app.zoomAlurMaks` = 2,5x). Tutup panel = kembali utuh.
+  Atur di config.js: `zoomAlur`, `zoomAlurMaks`, `zoomKecepatan`.

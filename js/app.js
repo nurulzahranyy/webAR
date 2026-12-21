@@ -176,7 +176,7 @@
     ikut.appendChild(pose);
     scene.appendChild(target);
     scene.appendChild(ikut);
-    state.ikut[m.id] = { el: ikut, target, pose, sudahAda: false, hilangSejak: 0 };
+    state.ikut[m.id] = { el: ikut, target, pose, model, skala: s, sudahAda: false, hilangSejak: 0 };
 
     target.addEventListener("targetFound", () => onFound(m));
     target.addEventListener("targetLost", () => onLost(m));
@@ -310,8 +310,12 @@
       const b = boxLokal(md.wadah, (o) => bukanAliran(o) && cocokBagian(o, md.root, l.part));
       if (b.isEmpty()) return;
       const c = b.getCenter(new THREE.Vector3());
+      const pusat = c.clone();
       c.z = b.max.z + 0.03; // sedikit di depan modul
-      titik.push({ i, pos: c });
+      // Besar zoom saat langkah ini aktif: modul kecil di-zoom lebih banyak
+      const sA = md.kotakSemua.getSize(new THREE.Vector3()), sB = b.getSize(new THREE.Vector3());
+      const zoom = THREE.MathUtils.clamp((0.6 * Math.max(sA.x, sA.y)) / Math.max(sB.x, sB.y, 0.001), 1, CFG.app.zoomAlurMaks || 2.5);
+      titik.push({ i, pos: c, pusat, zoom });
     });
     if (titik.length < 2) return;
     const grup = new THREE.Group();
@@ -346,8 +350,11 @@
     const t = Math.max(0, Math.min(1, a.pos / (n - 1)));
     a.nyala.geometry.setDrawRange(0, Math.floor(t * a.seg) * a.rad * 6);
     a.kurva.getPoint(t, a.bola.position);
-    a.bola.scale.setScalar(1 + 0.25 * Math.sin(now / 160));
-    a.nomor.forEach((sp, k) => sp.scale.setScalar(k <= a.pos + 0.01 ? 0.065 : 0.045));
+    // Saat auto zoom, nomor/label/bola dikecilkan balik supaya ukurannya di layar tetap
+    const iz = 1 / (a.skalaZoom || 1);
+    a.bola.scale.setScalar((1 + 0.25 * Math.sin(now / 160)) * iz);
+    a.nomor.forEach((sp, k) => sp.scale.setScalar((k <= a.pos + 0.01 ? 0.065 : 0.045) * iz));
+    a.label.scale.set(0.34 * iz, 0.085 * iz, 1);
   }
 
   function tampilAlur(on) {
@@ -752,6 +759,7 @@
     ikutiPostcard(dt, now);
     angkatModel(dt);
     animasiFokus(dt);
+    zoomAlur(dt);
     Object.values(state.models).forEach((md) => {
       const a = md.alur;
       if (!a || !a.grup.visible) return;
@@ -829,6 +837,42 @@
       const o = k.pose.object3D;
       if (o.userData.y0 === undefined) o.userData.y0 = o.position.y;
       o.position.y = o.userData.y0 + angkat;
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 10b. Auto zoom: saat Alur proses terbuka, model di-zoom ke modul     */
+  /*      langkah yang sedang aktif (seperti kamera mendekat)              */
+  /* ------------------------------------------------------------------ */
+  const _rel = new THREE.Matrix4();
+  function zoomAlur(dt) {
+    Object.entries(state.models).forEach(([id, md]) => {
+      const k = state.ikut[id];
+      if (!md.alur || !md.kotakSemua || !k || !k.model) return;
+      const a = md.alur;
+      const cA = md.kotakSemua.getCenter(new THREE.Vector3());
+      let tc = cA, tz = 1;
+      const aktif = CFG.app.zoomAlur !== false && state.aktif && state.aktif.id === id &&
+        a.grup.visible && state.langkah >= 0 && !state.fokus;
+      if (aktif) {
+        const t = a.titik.find((x) => x.i === state.langkah);
+        if (t) { tc = t.pusat; tz = t.zoom; }
+      }
+      if (!md.zoom) md.zoom = { c: cA.clone(), z: 1 };
+      const zm = md.zoom;
+      if (!aktif && zm.z < 1.001 && zm.c.distanceTo(cA) < 1e-4) return; // sudah normal
+      const f = 1 - Math.exp(-dt * (CFG.app.zoomKecepatan || 2.5));
+      zm.c.lerp(tc, f);
+      zm.z += (tz - zm.z) * f;
+      a.skalaZoom = zm.z;
+      // Titik di koordinat wadah -> koordinat lokal entitas model
+      const o = k.model.object3D;
+      md.wadah.updateWorldMatrix(true, false);
+      _rel.copy(o.matrixWorld).invert().multiply(md.wadah.matrixWorld);
+      const cm = zm.c.clone().applyMatrix4(_rel), am = cA.clone().applyMatrix4(_rel);
+      // Pusat modul aktif ditaruh di tempat pusat alat semula, lalu diperbesar
+      o.scale.setScalar(k.skala * zm.z);
+      o.position.copy(am.multiplyScalar(k.skala)).sub(cm.multiplyScalar(k.skala * zm.z));
     });
   }
 
